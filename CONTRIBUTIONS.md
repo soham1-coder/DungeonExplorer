@@ -75,7 +75,7 @@ Worked example:
 
 | Student | Data structure | Algorithm strategy | Sockets | Concurrency |
 |---------|----------------|--------------------|---------|-------------|
-| <Soham> |                |       PR #14       |         |             |
-| <Aiden> |                |                    |         |  PR #18     |
-| <Faryan>|                |                    |         |             |
-| <Lucus> |                |                    |         |             |
+|  Soham  |                |       PR #14       |         |             |
+|  Aiden  |                |                    |         |  PR #18     |
+|  Faryan |                |                    |         |             |
+|  Lucus  |                |                    |         |             |
