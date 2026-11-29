@@ -21,10 +21,10 @@ in - the rest of this file is one row per member, per milestone, against their s
 
 | Student | Slice (the feature they own) |
 |---------|------------------------------|
-| <Soham>  | <Movement and Direction, Dungeons> |
-| <Aiden>  | <Player and classes> |
-| <Faryan> | <combat and bosses>  |
-| <Lucus>  | <Main game loop> | 
+|  Soham   |  Movement and Direction, Dungeons |
+|  Aiden   |  Player and classes  |
+|  Faryan  |  combat and bosses   |
+|  Lucus   |  Main game loop  | 
 
 ---
 
@@ -66,16 +66,16 @@ Worked example:
 
 | Student  | OOP | File I/O | Recursion | Command-line args | Interface (TUI/GUI) |
 |----------|-----|----------|-----------|-------------------|---------------------|
-| <Soham>  |689e4c7|          |           |                 |        PR #6+#7     |
-| <Aiden>  |0683c93| fc2bb3b  |           |                 |                     |
-| <Faryan> |d0a7ffd|          |           |      aafbc88    |                     |
-| <Lucus>  |       |          |    57b5   |                 |                     |
+|  Soham   |689e4c7|          |           |                 |        PR #6+#7     |
+|  Aiden   |0683c93| fc2bb3b  |           |                 |                     |
+|  Faryan  |d0a7ffd|          |           |      aafbc88    |                     |
+|  Lucus   |       |          |    57b5   |                 |                     |
 
 ## Milestone 3 - Final Product (Units 04-05)
 
 | Student | Data structure | Algorithm strategy | Sockets | Concurrency |
 |---------|----------------|--------------------|---------|-------------|
-| <Soham> |                |       PR #14       |         |             |
-| <Aiden> |                |                    |         |  PR #18     |
-| <Faryan>|                |                    |         |             |
-| <Lucus> |                |                    |         |             |
+|  Soham  |                |       PR #14       |         |             |
+|  Aiden  |                |                    |         |  PR #18     |
+|  Faryan |                |                    |         |             |
+|  Lucus  |                |                    |         |             |
