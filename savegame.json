@@ -2,28 +2,29 @@
     "version": "1.0",
     "player": {
         "class_type": "mage",
-        "name": "so",
-        "health": 70,
+        "name": "Tenmon",
+        "health": 80,
         "attack_power": 40,
-        "row": 5,
-        "col": 7,
+        "row": 1,
+        "col": 3,
         "mana": 100
     },
     "maze_grid": [
         "#####################",
         "    #     #         #",
         "# # # ### # ####### #",
-        "# #   #   #B      # #",
+        "# #   #   #   B   # #",
         "# ##### ######### # #",
-        "#     #B          # #",
+        "#     #     B     # #",
         "##### ########### # #",
         "#   #           # # #",
         "# # ##### ##### # # #",
         "# #     # #   B #    ",
         "#####################"
     ],
-    "steps": 0,
+    "steps": 3,
     "extra_info": {
-        "bosses_defeated": 0
+        "bosses_defeated": 0,
+        "boss_state": []
     }
 }
