@@ -1,7 +1,7 @@
 import socket
 from save_system import save_high_score, load_high_scores
 
-def message(message):# message = "SUBMIT,<name>,<class>,<steps>,<bosses defeated>,<status>"" || "GET"
+def message(message):# message = "SUBMIT,<name>,<class>,<steps>,<bosses defeated>,<status>" || "GET"
     parts = message.split(",")
 
     if parts[0] == "SUBMIT":
