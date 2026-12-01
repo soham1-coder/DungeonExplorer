@@ -10,10 +10,18 @@ from Combat import fight
 from PlayerTest import choose_hero
 from Server import GameServer
 from Client import GameClient
+from ScoreClient import sendMessage
 
 CLASSES = {"mage": mage, "warrior": warrior, "tank": tank, "healer": healer}
 SAVE_FILE = "savegame.json"
 SCORE_FILE = "high_scores.csv"
+
+def submitScore(name, cls, steps, bosses, status): #cls: class
+    try:
+        sendMessage(f"SUBMIT,{name},{cls},{steps},{bosses},{status}")
+    except:
+        print("Server is down, saving locally")
+        save_high_score(SCORE_FILE, name, cls, steps, bosses, status)
 
 
 #initializes a maze upon game start
@@ -62,7 +70,7 @@ class Play:
             state["health"] = enemy.health
             state["stun"] = BOSS_STUN_TURNS
         elif result == "lose":
-            save_high_score(SCORE_FILE, self.hero.name, self.hero.__class__.__name__, self.steps, self.bosses_defeated, "DEFEATED")
+            submitScore(self.hero.name, self.hero.__class__.__name__, self.steps, self.bosses_defeated, "DEFEATED")
         return result
 
     def game_loop(self):
@@ -103,7 +111,7 @@ class Play:
                         print("You found the exit. You win!")
 
                         #Log high score on win
-                        save_high_score(SCORE_FILE, self.hero.name, self.hero.__class__.__name__, self.steps, self.bosses_defeated, "VICTORY")
+                        submitScore(self.hero.name, self.hero.__class__.__name__, self.steps, self.bosses_defeated, "VICTORY")
                         break
 
                 #running the other possiblities so we dont run into an error and the recursion continues
@@ -164,7 +172,18 @@ def draw_maze(maze, explorer):
 
 
 def view_leaderboard():
-    scores = load_high_scores(SCORE_FILE)
+
+    try:
+        leaderboard = sendMessage("GET")
+        scores = []
+        for i in leaderboard.split("\n"):
+            if i:
+                name, cls, steps, bosses, status = i.split(",")
+                scores.append({"Player Name": name, "Class": cls, "Steps": steps, "Bosses Defeated": bosses, "Status": status})
+
+    except:
+        scores = load_high_scores(SCORE_FILE)
+    
     if not scores:
         print("\nNo high score records found yet!")
         return
