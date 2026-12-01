@@ -14,7 +14,7 @@ SAVE_FILE = "savegame.json"
 SCORE_FILE = "high_scores.csv"
 
 
-# initializes a maze upon game start
+#initializes a maze upon game start
 class Play:
     def __init__(self, hero=None, maze=None, row=None, col=None, steps=0, bosses_defeated=0, boss_state=None):
         if hero is None:
@@ -45,7 +45,7 @@ class Play:
         self.steps = steps
         self.bosses_defeated = bosses_defeated
 
-    # Fights the boss on the player's cell, clears it on a win and logs the score on a loss
+    #Fights the boss on the player's cell, clears it on a win and logs the score on a loss
     def boss_fight(self):
         pos = (self.explorer.row, self.explorer.col)
         state = self.maze.get_boss_state(pos)
@@ -56,7 +56,7 @@ class Play:
             self.maze.clear_boss(*pos)
             self.bosses_defeated += 1
         elif result == "ran away":
-            # the boss keeps the damage it took and is frozen for a few steps so the player gets a head start
+            #the boss keeps the damage it took and is frozen for a few steps so the player gets a head start
             state["health"] = enemy.health
             state["stun"] = BOSS_STUN_TURNS
         elif result == "lose":
@@ -66,10 +66,10 @@ class Play:
     def game_loop(self):
 
         saved = False
-        # ensuring that while the player is "alive" the game remains active allowing movement through the maze and engaging with the surroudings
+        #ensuring that while the player is "alive" the game remains active allowing movement through the maze and engaging with the surroudings
         while self.hero.health > 0:
 
-            # shows a new maze every turn to keep player symbol updated
+            #shows a new maze every turn to keep player symbol updated
             draw_maze(self.maze, self.explorer)
             show_status(self.explorer)
 
@@ -95,16 +95,16 @@ class Play:
                         if self.boss_fight() == "lose":
                             break
 
-                    # reaching the exit cell in the right column wins the game
+                    #reaching the exit cell in the right column wins the game
                     if (self.explorer.row, self.explorer.col) == self.exit:
                         draw_maze(self.maze, self.explorer)
                         print("You found the exit. You win!")
 
-                        # Log high score on win
+                        #Log high score on win
                         save_high_score(SCORE_FILE, self.hero.name, self.hero.__class__.__name__, self.steps, self.bosses_defeated, "VICTORY")
                         break
 
-                # running the other possiblities so we dont run into an error and the recursion continues
+                #running the other possiblities so we dont run into an error and the recursion continues
                 else:
                     print("There is a wall!")
 
@@ -141,14 +141,14 @@ class Play:
         print("Game Over")
 
 
-# Loops through the maze object to recreate and display it with a player symbol (an arrow) on the player's current position
+#Loops through the maze object to recreate and display it with a player symbol (an arrow) on the player's current position
 def draw_maze(maze, explorer):
 
     print()
 
-    # Checks row and column index(r,c) for each cell:
-    # If it equals player position: set the cell to an arrow and append to line.
-    # Otherwise appends the character that was already in the maze cell
+    #Checks row and column index(r,c) for each cell:
+    #If it equals player position: set the cell to an arrow and append to line.
+    #Otherwise appends the character that was already in the maze cell
     for r, row in enumerate(maze.grid):
         line = ""
         for c, cell in enumerate(row):
