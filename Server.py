@@ -9,10 +9,11 @@ from maze import Maze, BOSS_STUN_TURNS
 from maze_explorer import Explorer
 from Playerinit import Player, mage, warrior, tank, healer
 from Combat import apply_damage
-from save_system import save_high_score, load_high_scores
+from save_system import save_game, save_high_score, load_high_scores
 
-# Server host address, port number, high-score file path, and available character classes
+# Server host address, port number, file paths, and available character classes
 HOST, PORT = "127.0.0.1", 5050
+SAVE_FILE = "savegame.json"
 SCORE_FILE = "high_scores.csv"
 CLASSES = {"mage": mage, "warrior": warrior, "tank": tank, "healer": healer}
 
@@ -26,7 +27,6 @@ class GameServer:
         self.exit_pos = self.maze.find_exit()
 
         # Dictionary storing each connected player's state keyed by their player ID string
-        # Format: pid -> {"hero": Player, "exp": Explorer, "steps": int, "bosses": int}
         self.players = {}
         self.winner = None
 
@@ -54,7 +54,6 @@ class GameServer:
                 "pos": [p["exp"].row, p["exp"].col],
             }
 
-        # Return the full state payload to send back to the client
         return {
             "status": status,
             "msg": msg,
@@ -65,28 +64,40 @@ class GameServer:
             "count": len(self.players),
         }
 
-    # Registers a new player in the shared maze and assigns them a unique player ID
+    # Registers a new or loaded player in the shared maze and assigns them a unique player ID
     def handle_join(self, req):
         with self.lock:
             pid = str(self.next_id)
             self.next_id += 1
 
-            # Look up the chosen character class (defaulting to warrior) and spawn an Explorer at the entrance
+            # If the first player joined from a saved game, restore the saved maze layout
+            if not self.players and req.get("maze_grid"):
+                self.maze = Maze(rows=req["maze_grid"])
+                self.exit_pos = self.maze.find_exit()
+
+            # Create the hero and restore any saved health, position, steps, or boss count
             cls_name = req.get("class_type", "warrior").lower()
             cls = CLASSES.get(cls_name, warrior)
+            hero = cls(req.get("name", f"Player{pid}"))
+            if "health" in req:
+                hero.health = req["health"]
+
+            exp = Explorer(self.maze)
+            if "row" in req and "col" in req:
+                exp.row, exp.col = req["row"], req["col"]
+
             self.players[pid] = {
-                "hero": cls(req.get("name", f"Player{pid}")),
-                "exp": Explorer(self.maze),
-                "steps": 0,
-                "bosses": 0,
+                "hero": hero,
+                "exp": exp,
+                "steps": req.get("steps", 0),
+                "bosses": req.get("bosses", 0),
             }
-            return self._state(pid, msg=f"{self.players[pid]['hero'].name} joined!")
+            return self._state(pid, msg=f"{hero.name} joined!")
 
     # Handles turning (L/R) or moving forward (F), win checks, and boss movement
     def handle_move(self, req):
         pid, act = str(req.get("pid")), req.get("action")
         with self.lock:
-            # Reject invalid player IDs or moves after another player has already escaped
             if pid not in self.players:
                 return {"status": "ERROR", "msg": "Unknown player."}
             if self.winner:
@@ -137,20 +148,18 @@ class GameServer:
             exp, hero = p["exp"], p["hero"]
             pos = (exp.row, exp.col)
 
-            # Ensure there is actually a boss at the player's current cell
             if not self.maze.is_boss(*pos):
                 return self._state(pid, msg="No boss here.")
 
-            # Load the boss's current HP into a temporary Player object for damage calculation
             b_state = self.maze.get_boss_state(pos)
             boss = Player("Goblin", b_state["health"], 10)
 
-            # Action R: 50% chance to escape and stun the boss for BOSS_STUN_TURNS steps
+            # Action R: 50% chance to escape and stun the boss
             if act == "R" and random.random() < 0.5:
                 b_state["stun"] = BOSS_STUN_TURNS
                 return self._state(pid, msg="Escaped! Boss stunned.")
 
-            # Action A: Player strikes the boss; if boss HP reaches 0, clear it from the maze
+            # Action A: Player attacks the boss
             if act == "A":
                 apply_damage(boss, hero.attack_power)
                 b_state["health"] = boss.health
@@ -159,7 +168,7 @@ class GameServer:
                     p["bosses"] += 1
                     return self._state(pid, msg="Boss defeated!")
 
-            # Boss attacks the player if they failed to run or if the boss survived the player's attack
+            # Boss counter-attacks if still alive or if escape failed
             dmg = apply_damage(hero, boss.attack_power)
             if hero.health <= 0:
                 save_high_score(SCORE_FILE, hero.name, hero.__class__.__name__, p["steps"], p["bosses"], "DEFEATED")
@@ -167,21 +176,39 @@ class GameServer:
 
             return self._state(pid, "COMBAT", f"Boss HP: {boss.health} | Boss hit you for {dmg}!")
 
+    # Saves this player's current progress and maze layout to savegame.json
+    def handle_save(self, req):
+        pid = str(req.get("pid"))
+        with self.lock:
+            p = self.players.get(pid)
+            if not p:
+                return {"status": "ERROR", "msg": "Unknown player."}
+            save_game(
+                SAVE_FILE,
+                p["hero"],
+                p["exp"].row,
+                p["exp"].col,
+                self.maze,
+                p["steps"],
+                {"bosses_defeated": p["bosses"], "boss_state": self.maze.boss_state_to_list()},
+            )
+            return self._state(pid, msg="Game saved!")
+
     # Runs in a dedicated thread for each connected client so players never block one another
     def handle_client(self, conn, addr):
         try:
-            # Keep reading JSON requests until the client disconnects or sends QUIT
             while data := conn.recv(4096):
                 req = json.loads(data.decode())
                 cmd = req.get("cmd")
 
-                # Route the incoming command to the matching handler method
                 if cmd == "JOIN":
                     resp = self.handle_join(req)
                 elif cmd == "MOVE":
                     resp = self.handle_move(req)
                 elif cmd == "COMBAT":
                     resp = self.handle_combat(req)
+                elif cmd == "SAVE":
+                    resp = self.handle_save(req)
                 elif cmd == "STATE":
                     with self.lock:
                         resp = self._state(str(req.get("pid")))
@@ -189,7 +216,6 @@ class GameServer:
                     with self.lock:
                         resp = {"status": "OK", "scores": load_high_scores(SCORE_FILE)}
                 elif cmd == "QUIT":
-                    # Remove player, send a final JSON acknowledgment, and exit the loop
                     with self.lock:
                         self.players.pop(str(req.get("pid")), None)
                     conn.sendall(json.dumps({"status": "BYE", "msg": "Disconnected."}).encode())
@@ -197,10 +223,8 @@ class GameServer:
                 else:
                     resp = {"status": "ERROR", "msg": "Unknown command"}
 
-                # Send the JSON response back to this client
                 conn.sendall(json.dumps(resp).encode())
         except (ConnectionResetError, json.JSONDecodeError):
-            # Ignore abrupt client disconnects or malformed packets without crashing the server
             pass
         finally:
             conn.close()
@@ -213,7 +237,6 @@ class GameServer:
             s.listen()
             print(f"Server listening on {self.host}:{self.port}...")
 
-            # Accept incoming connections indefinitely and handle each concurrently
             while True:
                 conn, addr = s.accept()
                 threading.Thread(target=self.handle_client, args=(conn, addr), daemon=True).start()
