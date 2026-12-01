@@ -1,4 +1,6 @@
 import os
+import threading
+import time
 from save_system import save_game, load_game, save_high_score, load_high_scores
 
 from Playerinit import Player, mage, warrior, tank, healer
@@ -6,6 +8,8 @@ from maze import Maze, BOSS_STUN_TURNS
 from maze_explorer import Explorer, show_status
 from Combat import fight
 from PlayerTest import choose_hero
+from Server import GameServer
+from Client import GameClient
 
 CLASSES = {"mage": mage, "warrior": warrior, "tank": tank, "healer": healer}
 SAVE_FILE = "savegame.json"
@@ -15,34 +19,33 @@ SCORE_FILE = "high_scores.csv"
 #initializes a maze upon game start
 class Play:
     def __init__(self, hero=None, maze=None, row=None, col=None, steps=0, bosses_defeated=0, boss_state=None):
-            if hero is None:
-                name = input("What is the name of your character? ")
-                while True:
-                    choice = input("What class would you like to be? -help(TBD) for info").lower()
-                    if choice in CLASSES:
-                        self.hero = CLASSES[choice](name)
-                        break
-                    else:
-                        print("Invalid, (mage, warrior, tank, healer)")
+        if hero is None:
+            name = input("What is the name of your character? ")
+            while True:
+                choice = input("What class would you like to be? -help(TBD) for info").lower()
+                if choice in CLASSES:
+                    self.hero = CLASSES[choice](name)
+                    break
+                else:
+                    print("Invalid, (mage, warrior, tank, healer)")
 
-                self.maze = Maze()
-                self.explorer = Explorer(self.maze)
-            else:
-                # Rebuild state from loaded save file
-                self.hero = hero
-                self.maze = maze if maze else Maze()
-                self.explorer = Explorer(self.maze)
-                if row is not None and col is not None:
-                    self.explorer.row = row
-                    self.explorer.col = col
+            self.maze = Maze()
+            self.explorer = Explorer(self.maze)
+        else:
+            # Rebuild state from loaded save file
+            self.hero = hero
+            self.maze = maze if maze else Maze()
+            self.explorer = Explorer(self.maze)
+            if row is not None and col is not None:
+                self.explorer.row = row
+                self.explorer.col = col
 
-            if boss_state:
-                self.maze.load_boss_state(boss_state)
+        if boss_state:
+            self.maze.load_boss_state(boss_state)
 
-            self.exit = self.maze.find_exit()
-            self.steps = steps
-            self.bosses_defeated = bosses_defeated
-
+        self.exit = self.maze.find_exit()
+        self.steps = steps
+        self.bosses_defeated = bosses_defeated
 
     #Fights the boss on the player's cell, clears it on a win and logs the score on a loss
     def boss_fight(self):
@@ -102,7 +105,7 @@ class Play:
                         #Log high score on win
                         save_high_score(SCORE_FILE, self.hero.name, self.hero.__class__.__name__, self.steps, self.bosses_defeated, "VICTORY")
                         break
-                        
+
                 #running the other possiblities so we dont run into an error and the recursion continues
                 else:
                     print("There is a wall!")
@@ -117,14 +120,14 @@ class Play:
 
             elif choice == "s":
                 try:
-                    save_game(SAVE_FILE, self.hero, self.explorer.row, self.explorer.col, self.maze, self.steps, {"bosses_defeated": self.bosses_defeated, "boss_state": self.maze.boss_state_to_list()})    
+                    save_game(SAVE_FILE, self.hero, self.explorer.row, self.explorer.col, self.maze, self.steps, {"bosses_defeated": self.bosses_defeated, "boss_state": self.maze.boss_state_to_list()})
                     saved = True
                     print("Game saved.")
                 except (OSError, TypeError) as e:
-                        print(f"Could not save: {e}")
+                    print(f"Could not save: {e}")
 
             elif choice == "q":
-            
+
                 if not saved:
                     save_quit = input("would you like to save before you quit? ").lower()
                     if save_quit in ["y", "yes"]:
@@ -139,12 +142,13 @@ class Play:
 
         print("Game Over")
 
+
 #Loops through the maze object to recreate and display it with a player symbol (an arrow) on the player's current position
 def draw_maze(maze, explorer):
 
     print()
 
-    #Checks row and column index(r,c) for each cell: 
+    #Checks row and column index(r,c) for each cell:
     #If it equals player position: set the cell to an arrow and append to line.
     #Otherwise appends the character that was already in the maze cell
     for r, row in enumerate(maze.grid):
@@ -157,6 +161,7 @@ def draw_maze(maze, explorer):
             line += char
         print(line)
     print()
+
 
 def view_leaderboard():
     scores = load_high_scores(SCORE_FILE)
@@ -171,16 +176,43 @@ def view_leaderboard():
             f"{idx:<5} {entry.get('Player Name',''):<15} {entry.get('Class',''):<10} "
             f"{entry.get('Steps',''):<8} {entry.get('Bosses Defeated',''):<8} {entry.get('Status',''):<10}")
 
+
+#Asks the player whether to start a new game or load savegame.json before joining multiplayer
+def launch_multiplayer():
+    while True:
+        print("\n1. Start New Game")
+        print("2. Load Saved Game")
+        sub = input("Select an option (1-2): ").strip()
+
+        if sub == "1":
+            GameClient().run()
+            break
+        elif sub == "2":
+            try:
+                saved_data = load_game(SAVE_FILE)
+                GameClient().run(saved_data=saved_data)
+                break
+            except FileNotFoundError:
+                print(f"\nNo save file found at '{SAVE_FILE}'. Please start a new game.")
+            except Exception as e:
+                print(f"\nError loading save file: {e}")
+                break
+        else:
+            print("Invalid selection! Please enter 1 or 2.")
+
+
 def main():
 
     while True:
         print("\nDungeon Explorer")
-        print("1. Start New Game")
+        print("1. Start New Game (Single-Player)")
         print("2. Load Saved Game")
-        print("3. View Leaderboard")
-        print("4. Exit")
+        print("3. Host Multiplayer Server")
+        print("4. Join Multiplayer Game")
+        print("5. View Leaderboard")
+        print("6. Exit")
 
-        choice = input("\nSelect an option (1-4): ").strip()
+        choice = input("\nSelect an option (1-6): ").strip()
 
         if choice == "1":
             game = Play()
@@ -198,14 +230,29 @@ def main():
                 print(f"\nError loading save file: {e}")
 
         elif choice == "3":
-            view_leaderboard()
+            try:
+                #Start the multiplayer server in a background daemon thread so this terminal can also play
+                threading.Thread(target=GameServer().start, daemon=True).start()
+                time.sleep(0.2)
+                launch_multiplayer()
+            except (ConnectionRefusedError, OSError) as e:
+                print(f"\nCould not host/connect to server: {e}")
 
         elif choice == "4":
+            try:
+                launch_multiplayer()
+            except (ConnectionRefusedError, OSError):
+                print("\nCould not connect to server. Start the server first (Option 3 in another terminal).")
+
+        elif choice == "5":
+            view_leaderboard()
+
+        elif choice == "6":
             print("Goodbye!")
             break
 
         else:
-            print("Invalid selection! Please enter 1, 2, 3, or 4.")
+            print("Invalid selection! Please enter 1-6.")
 
 
 if __name__ == '__main__':
