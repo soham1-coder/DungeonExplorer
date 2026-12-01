@@ -196,20 +196,20 @@ def view_leaderboard():
             f"{entry.get('Steps',''):<8} {entry.get('Bosses Defeated',''):<8} {entry.get('Status',''):<10}")
 
 
-#Asks the player whether to start a new game or load savegame.json before joining multiplayer
-def launch_multiplayer():
+#Asks the player whether to start a new game or load savegame.json before connecting to the server IP
+def launch_multiplayer(host="127.0.0.1"):
     while True:
         print("\n1. Start New Game")
         print("2. Load Saved Game")
         sub = input("Select an option (1-2): ").strip()
 
         if sub == "1":
-            GameClient().run()
+            GameClient(host=host).run()
             break
         elif sub == "2":
             try:
                 saved_data = load_game(SAVE_FILE)
-                GameClient().run(saved_data=saved_data)
+                GameClient(host=host).run(saved_data=saved_data)
                 break
             except FileNotFoundError:
                 print(f"\nNo save file found at '{SAVE_FILE}'. Please start a new game.")
@@ -250,18 +250,19 @@ def main():
 
         elif choice == "3":
             try:
-                #Start the multiplayer server in a background daemon thread so this terminal can also play
+                #Start the multiplayer server on 0.0.0.0 in a background daemon thread so this terminal can also play
                 threading.Thread(target=GameServer().start, daemon=True).start()
                 time.sleep(0.2)
-                launch_multiplayer()
+                launch_multiplayer(host="127.0.0.1")
             except (ConnectionRefusedError, OSError) as e:
                 print(f"\nCould not host/connect to server: {e}")
 
         elif choice == "4":
             try:
-                launch_multiplayer()
+                server_ip = input("Enter host IP address (leave blank for 127.0.0.1): ").strip() or "127.0.0.1"
+                launch_multiplayer(host=server_ip)
             except (ConnectionRefusedError, OSError):
-                print("\nCould not connect to server. Start the server first (Option 3 in another terminal).")
+                print("\nCould not connect to server. Check the host IP or make sure the server is running.")
 
         elif choice == "5":
             view_leaderboard()
